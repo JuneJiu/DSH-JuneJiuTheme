@@ -37,7 +37,6 @@ const ASSETS = [
   { placeholder: '__FOLDER_URI__', file: 'assets/folder.webp', mime: 'image/webp' },
   { placeholder: '__FOLDER_DARK_URI__', file: 'assets/folder-dark.webp', mime: 'image/webp' },
   { placeholder: '__PANEL_ART_URI__', file: 'assets/panel-art.webp', mime: 'image/webp' },
-  { placeholder: '__MASCOT_URI__', file: 'assets/mascot.webp', mime: 'image/webp' },
   { placeholder: '__BOOT_HERO_URI__', file: 'assets/boot-hero.webp', mime: 'image/webp' },
 ];
 
@@ -76,7 +75,6 @@ const CLIENT_PLACEHOLDERS = [
   '__FOLDER_URI__',
   '__FOLDER_DARK_URI__',
   '__PANEL_ART_URI__',
-  '__MASCOT_URI__',
 ];
 /** Placeholder the Host-injected boot stylesheet carries. */
 const BOOT_PLACEHOLDERS = ['__BOOT_HERO_URI__'];

@@ -1,6 +1,6 @@
 {
   "name": "@local/june-nine-theme",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "description": "Sakura theme for the Harness Web client, themed on the character June Nine (六月玖): palette, artwork, folder icons and boot screen.",
   "type": "module",

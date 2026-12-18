@@ -49,8 +49,6 @@ window.__ModuleLoader__.load({
     const FAVICON_URI = '__FAVICON_URI__';
     /** data URI of the chibi banner at the top of the settings panel. */
     const PANEL_ART_URI = '__PANEL_ART_URI__';
-    /** data URI of the chibi pinned to the window's lower-left corner. */
-    const MASCOT_URI = '__MASCOT_URI__';
     /** data URI of the folder artwork, used by the folder-icon rules. */
     const FOLDER_URI = '__FOLDER_URI__';
     /** data URI of the folder artwork tuned for the night canvas. */
@@ -293,39 +291,6 @@ window.__ModuleLoader__.load({
       }
     }
 
-    /** Where the floating widget was last left. */
-    const MASCOT_STORAGE_KEY = 'june-nine:mascot';
-
-    /**
-     * Read the stored widget position.
-     * @returns `{ x, y }` in viewport pixels, or null when nothing usable is stored.
-     */
-    function readMascotPosition() {
-      try {
-        const raw = window.localStorage.getItem(MASCOT_STORAGE_KEY);
-        if (raw === null) return null;
-        const parsed = JSON.parse(raw);
-        if (Number.isFinite(parsed?.x) && Number.isFinite(parsed?.y)) {
-          return { x: parsed.x, y: parsed.y };
-        }
-      } catch {
-        /* Fall through to the default spot. */
-      }
-      return null;
-    }
-
-    /**
-     * Persist the widget position.
-     * @param position - `{ x, y }` in viewport pixels.
-     */
-    function writeMascotPosition(position) {
-      try {
-        window.localStorage.setItem(MASCOT_STORAGE_KEY, JSON.stringify(position));
-      } catch {
-        /* Storage unavailable: the widget still drags for this page. */
-      }
-    }
-
     /** Components that draw from the canvas configuration. */
     const canvasListeners = new Set();
 
@@ -365,76 +330,6 @@ window.__ModuleLoader__.load({
       style.setProperty('--jn-canvas-image', config.enabled ? 'var(--jn-backdrop)' : 'none');
       /* One knob for every glass surface; the rules read it with their own floor. */
       style.setProperty('--jn-glass-opacity', config.glass + '%');
-    }
-    //#endregion
-
-    //#region keyring
-    /**
-     * A few API keys, switchable from the widget.
-     *
-     * The stored copy is a convenience, not the source of truth: selecting a key
-     * hands it to the app's own credential store through `remote.credentials.set`,
-     * which is exactly what the model settings page does. That means the app —
-     * not this theme — owns the credential, and the copy kept here exists only so
-     * the menu can offer it again later.
-     */
-    const KEYRING_STORAGE_KEY = 'june-nine:keys';
-    const KEY_CURRENT_STORAGE_KEY = 'june-nine:key';
-
-    /** Provider route whose typed key the settings page stores under this ref. */
-    const CREDENTIAL_REF = 'DEEPSEEK_API_KEY';
-
-    /**
-     * Read the stored keyring.
-     * @returns an array of `{ label, key }`.
-     */
-    function readKeyring() {
-      try {
-        const raw = window.localStorage.getItem(KEYRING_STORAGE_KEY);
-        const parsed = raw === null ? [] : JSON.parse(raw);
-        if (!Array.isArray(parsed)) return [];
-        return parsed
-          .filter((item) => typeof item?.label === 'string' && typeof item?.key === 'string')
-          .map((item) => ({ label: item.label, key: item.key }));
-      } catch {
-        return [];
-      }
-    }
-
-    /**
-     * Store the keyring, and remember which label is active.
-     * @param list - `{ label, key }` entries.
-     * @param current - label of the key just applied.
-     */
-    function writeKeyring(list, current) {
-      try {
-        window.localStorage.setItem(KEYRING_STORAGE_KEY, JSON.stringify(list));
-        if (current !== undefined) window.localStorage.setItem(KEY_CURRENT_STORAGE_KEY, current);
-      } catch {
-        /* Storage unavailable: the menu still works for this page. */
-      }
-    }
-
-    /** Label of the key last applied from the menu. */
-    function readCurrentKeyLabel() {
-      try {
-        return window.localStorage.getItem(KEY_CURRENT_STORAGE_KEY);
-      } catch {
-        return null;
-      }
-    }
-
-    /**
-     * Hand a key to the app's credential store.
-     * @param ctx - this plugin's client context.
-     * @param key - the key to store.
-     * @returns whether the app accepted it.
-     */
-    async function applyApiKey(ctx, key) {
-      const credentials = ctx.remote?.credentials;
-      if (typeof credentials?.set !== 'function') return false;
-      const result = await credentials.set(CREDENTIAL_REF, key);
-      return result?.ok === true;
     }
     //#endregion
 
@@ -671,17 +566,6 @@ html[data-jn-theme] [class*="railMark"] > * {
   visibility: hidden;
 }
 
-/* ── the cost line inside the balance bubble ───────────────────────────── */
-html[data-jn-theme] .jn-bubble-line {
-  display: block;
-}
-
-html[data-jn-theme] .jn-bubble-cost {
-  margin-top: 1px;
-  color: var(--dsw-alias-label-tertiary);
-  font-size: 11px;
-}
-
 /* ── archived-session housekeeping ─────────────────────────────────────── */
 html[data-jn-theme] .jn-archive {
   display: flex;
@@ -858,199 +742,7 @@ html[data-jn-theme] .jn-fish-form {
   gap: 6px;
 }
 
-/* ── liquid glass ────────────────────────────────────────────────────────
-   One material for the three surfaces the widget owns: a blurred, tinted slab
-   with a specular top edge and a soft drop shadow. The variables are declared
-   on the surfaces themselves rather than on the root element, because the base
-   colour token is set on the body: a colour-mix evaluated above it would be
-   invalid at computed-value time and drop the whole background. */
-html[data-jn-theme] .jn-bubble,
-html[data-jn-theme] .jn-keys,
-html[data-jn-theme] .jn-ask {
-  --jn-glass-fill: color-mix(in srgb, var(--dsw-alias-bg-base) var(--jn-glass-opacity, 42%), transparent);
-  --jn-glass-edge: color-mix(in srgb, var(--dsw-alias-state-business-primary) 26%, transparent);
-  --jn-glass-top: color-mix(in srgb, #ffffff 74%, transparent);
-  --jn-glass-bottom: color-mix(in srgb, #000000 6%, transparent);
-  --jn-glass-shadow: 0 16px 36px -16px #00000040;
-  background: var(--jn-glass-fill);
-  border: 1px solid var(--jn-glass-edge);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  backdrop-filter: blur(20px) saturate(180%);
-  box-shadow:
-    inset 0 1px 0 var(--jn-glass-top),
-    inset 0 -1px 0 var(--jn-glass-bottom),
-    var(--jn-glass-shadow);
-}
-
-html[data-jn-theme] body[data-ds-dark-theme] .jn-bubble,
-html[data-jn-theme] body[data-ds-dark-theme] .jn-keys,
-html[data-jn-theme] body[data-ds-dark-theme] .jn-ask {
-  --jn-glass-fill: color-mix(in srgb, var(--dsw-alias-bg-base) var(--jn-glass-opacity, 42%), transparent);
-  --jn-glass-edge: color-mix(in srgb, #ffffff 18%, transparent);
-  --jn-glass-top: color-mix(in srgb, #ffffff 22%, transparent);
-  --jn-glass-bottom: color-mix(in srgb, #000000 18%, transparent);
-  --jn-glass-shadow: 0 16px 36px -16px #00000070;
-}
-
-/* ── the breathing ring, on the illustration only ────────────────────────
-   Shown while a turn is running. The bubble is deliberately excluded: a speech
-   bubble that pulses competes with its own text. */
-@keyframes jn-breathe {
-  0%,
-  100% {
-    box-shadow:
-      0 0 0 1px var(--dsw-alias-border-l2),
-      0 12px 28px -10px #00000045,
-      0 0 2px 0 color-mix(in srgb, var(--dsw-alias-state-business-primary) 20%, transparent);
-  }
-  50% {
-    box-shadow:
-      0 0 0 2px color-mix(in srgb, var(--dsw-alias-state-business-primary) 85%, transparent),
-      0 12px 28px -10px #00000045,
-      0 0 30px 7px color-mix(in srgb, var(--dsw-alias-state-business-primary) 65%, transparent);
-  }
-}
-
-html[data-jn-theme] .jn-float[data-busy] .jn-float-art {
-  animation: jn-breathe 2.4s ease-in-out infinite;
-}
-
-/* Respect a reduced-motion preference with a steady ring instead of a pulse. */
-@media (prefers-reduced-motion: reduce) {
-  html[data-jn-theme] .jn-float[data-busy] .jn-float-art {
-    animation: none;
-    box-shadow:
-      0 0 0 2px color-mix(in srgb, var(--dsw-alias-state-business-primary) 70%, transparent),
-      0 12px 28px -10px #00000045;
-  }
-}
-
-/* ── the key menu under the bubble ─────────────────────────────────────── */
-html[data-jn-theme] .jn-keys-toggle {
-  pointer-events: auto;
-  flex: none;
-  margin-left: auto;
-  padding: 0 1px;
-  line-height: 1;
-  border: none;
-  background: transparent;
-  color: var(--dsw-alias-label-tertiary);
-  font: inherit;
-  cursor: pointer;
-}
-
-html[data-jn-theme] .jn-keys-toggle:hover {
-  color: var(--dsw-alias-state-business-primary);
-}
-
-html[data-jn-theme] .jn-keys {
-  pointer-events: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  box-sizing: border-box;
-  width: 168px;
-  margin-top: -4px;
-  padding: 6px;
-  border-radius: 14px;
-  font-size: 12px;
-}
-
-html[data-jn-theme] .jn-keys[hidden] {
-  display: none;
-}
-
-html[data-jn-theme] .jn-keys-title {
-  padding: 2px 4px;
-  color: var(--dsw-alias-label-tertiary);
-  font-size: 11px;
-}
-
-html[data-jn-theme] .jn-keys-row {
-  padding: 4px 6px;
-  border: none;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--dsw-alias-label-primary);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-html[data-jn-theme] .jn-keys-row:hover {
-  background: var(--dsw-alias-interactive-bg-hover);
-}
-
-html[data-jn-theme] .jn-keys-row[data-on] {
-  color: var(--dsw-alias-state-business-primary);
-}
-
-html[data-jn-theme] .jn-keys-row[data-state="fail"] {
-  color: var(--dsw-alias-state-error-primary, #d33);
-}
-
-html[data-jn-theme] .jn-keys-form {
-  display: flex;
-  gap: 4px;
-  align-items: center;
-  margin-top: 4px;
-  padding-top: 6px;
-  border-top: 1px solid var(--dsw-alias-border-l2);
-}
-
-html[data-jn-theme] .jn-keys-input {
-  min-width: 0;
-  flex: 1;
-  padding: 3px 6px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 7px;
-  background: var(--dsw-alias-bg-l1);
-  color: var(--dsw-alias-label-primary);
-  font: inherit;
-  font-size: 11px;
-}
-
-html[data-jn-theme] .jn-keys-secret {
-  flex: 1.4;
-}
-
-html[data-jn-theme] .jn-keys-save {
-  padding: 3px 8px;
-  border: 1px solid var(--dsw-alias-state-business-primary);
-  border-radius: 7px;
-  background: transparent;
-  color: var(--dsw-alias-state-business-primary);
-  font: inherit;
-  font-size: 11px;
-  cursor: pointer;
-}
-
-/* ── the one-shot question panel ───────────────────────────────────────── */
-html[data-jn-theme] .jn-ask {
-  pointer-events: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  box-sizing: border-box;
-  width: 248px;
-  margin-top: -4px;
-  padding: 8px;
-  border-radius: 16px;
-  font-size: 12px;
-  line-height: 17px;
-}
-
-html[data-jn-theme] .jn-ask[hidden] {
-  display: none;
-}
-
-html[data-jn-theme] .jn-ask-form {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-html[data-jn-theme] .jn-ask-input {
+html[data-jn-theme] .jn-fish-input {
   box-sizing: border-box;
   width: 100%;
   resize: vertical;
@@ -1062,12 +754,12 @@ html[data-jn-theme] .jn-ask-input {
   font: inherit;
 }
 
-html[data-jn-theme] .jn-ask-input:focus {
+html[data-jn-theme] .jn-fish-input:focus {
   outline: none;
   border-color: var(--dsw-alias-state-business-primary);
 }
 
-html[data-jn-theme] .jn-ask-send {
+html[data-jn-theme] .jn-fish-send {
   align-self: flex-end;
   padding: 3px 12px;
   border: 1px solid var(--dsw-alias-state-business-primary);
@@ -1078,130 +770,26 @@ html[data-jn-theme] .jn-ask-send {
   cursor: pointer;
 }
 
-html[data-jn-theme] .jn-ask-send[disabled] {
+html[data-jn-theme] .jn-fish-send[disabled] {
   opacity: 0.5;
   cursor: default;
 }
 
-html[data-jn-theme] .jn-ask-question {
-  color: var(--dsw-alias-label-tertiary);
-  font-size: 11px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-html[data-jn-theme] .jn-ask-answer {
-  max-height: 180px;
-  overflow: auto;
-  padding: 6px 7px;
-  border-radius: 8px;
-  background: var(--dsw-alias-bg-l1);
-  color: var(--dsw-alias-label-primary);
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
-html[data-jn-theme] .jn-ask-answer[data-state="failed"] {
-  color: var(--dsw-alias-state-error-primary, #d33);
-}
-
-html[data-jn-theme] .jn-ask-answer[data-state="pending"] {
-  color: var(--dsw-alias-label-tertiary);
-}
-
-/* ── the floating mascot ─────────────────────────────────────────────────
-   A widget pinned to the lower-left of the window: a speech bubble above the
-   chibi. It floats, but it is inert — no pointer events anywhere in it — so it
-   can sit over the frame without ever eating a click meant for the app.
-   The bubble carries the account's remaining balance. */
-html[data-jn-theme] .jn-float {
-  /* Positioned by script: the widget is draggable and its spot is remembered,
-     so no CSS anchor is allowed to fight the stored coordinates. */
-  position: fixed;
-  left: 296px;
-  top: 150px;
-  z-index: 40;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  pointer-events: none;
-  user-select: none;
-}
-
-html[data-jn-theme] .jn-float-art {
-  width: 112px;
-  height: 112px;
-  border-radius: 18px;
-  object-fit: cover;
-  /* Only the chibi is interactive: it is the drag handle. The bubble stays
-     inert so it can never swallow a click meant for the app underneath. */
-  pointer-events: auto;
-  cursor: grab;
-  touch-action: none;
-  box-shadow:
-    0 0 0 1px var(--dsw-alias-border-l2),
-    0 12px 28px -10px #00000045;
-}
-
-html[data-jn-theme] .jn-float-art:active,
-html[data-jn-theme] .jn-float-art.jn-dragging {
-  cursor: grabbing;
-}
-
-html[data-jn-theme] .jn-bubble {
-  position: relative;
-  box-sizing: border-box;
-  width: 112px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 7px 9px;
-  border-radius: 14px;
-  color: var(--dsw-alias-label-primary);
-  font-size: 12px;
-  line-height: 17px;
-}
-
-html[data-jn-theme] .jn-bubble-row {
-  display: flex;
+/* ── the dock readout: account balance + this session's cost estimate ─── */
+html[data-jn-theme] .jn-dock {
+  display: inline-flex;
   align-items: baseline;
-  gap: 6px;
-  min-width: 0;
-}
-
-html[data-jn-theme] .jn-bubble-balance {
-  font-size: 12px;
-  font-weight: 500;
-}
-
-html[data-jn-theme] .jn-bubble-value {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-html[data-jn-theme] .jn-bubble-cost {
-  color: var(--dsw-alias-label-secondary);
+  color: var(--dsw-alias-label-tertiary);
   font-size: 11px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: default;
 }
 
-/* The tail points down at the chibi, so the bubble reads as speech. */
-html[data-jn-theme] .jn-bubble::after {
-  content: '';
-  position: absolute;
-  left: 16px;
-  bottom: -5px;
-  width: 8px;
-  height: 8px;
-  background: inherit;
-  border-right: 1px solid var(--jn-glass-edge, var(--dsw-alias-border-l2));
-  border-bottom: 1px solid var(--jn-glass-edge, var(--dsw-alias-border-l2));
-  border-bottom-right-radius: 2px;
-  transform: rotate(45deg);
+html[data-jn-theme] .jn-dock-balance {
+  color: var(--dsw-alias-label-secondary);
+  font-weight: 500;
 }
 
 /* Selecting text leaves a petal-pink wash rather than the system blue. */
@@ -1320,21 +908,13 @@ html[data-jn-theme] body[data-ds-dark-theme] [class*="projectRow"] [class$="_fol
         archiveUnavailable: '读不到会话注册表。',
         archiveHint: '删除会把会话目录移到 ~/.dsh/sessions-trash/，可以手动恢复。',
         balance: '余额',
-        sessionCost: '本会话',
-        askTitle: '临时问答',
-        askPlaceholder: '问点什么…（回车发送，Shift+回车换行）',
+        costPrefix: '预估',
         askSend: '发送',
-        askHint: '单次问答：不带历史，也不进会话上下文',
-        askFailed: '没答上来',
         fishTitle: '大肥鱼',
         fishHint: '蓝色大肥鱼在这儿。它不干活，就陪你聊两句，而且记得你。',
         fishPlaceholder: '跟鱼说点什么…（回车发送）',
         fishFailed: '鱼没听见',
         signedOut: '未登录',
-        apiKeys: '切换 API key',
-        keyLabel: '备注',
-        keySave: '保存',
-        switchedTo: '已切换到',
       },
       en: {
         title: 'Theme canvas',
@@ -1362,21 +942,13 @@ html[data-jn-theme] body[data-ds-dark-theme] [class*="projectRow"] [class$="_fol
         archiveUnavailable: 'Cannot read the session registry.',
         archiveHint: 'Deleting moves the session folders to ~/.dsh/sessions-trash/ so they can be restored by hand.',
         balance: 'Balance',
-        sessionCost: 'Session',
-        askTitle: 'Quick question',
-        askPlaceholder: 'Ask anything… (Enter sends, Shift+Enter breaks a line)',
+        costPrefix: 'est.',
         askSend: 'Send',
-        askHint: 'One-shot: no history, never enters the session context',
-        askFailed: 'No answer',
         fishTitle: 'Big Blue Fish',
         fishHint: 'The big blue fish is here. It does not do work — it chats, and it remembers you.',
         fishPlaceholder: 'Say something to the fish… (Enter sends)',
         fishFailed: 'The fish did not hear',
         signedOut: 'Signed out',
-        apiKeys: 'Switch API key',
-        keyLabel: 'Label',
-        keySave: 'Save',
-        switchedTo: 'Switched to',
       },
     };
 
@@ -1746,26 +1318,13 @@ html[data-jn-theme] body[data-ds-dark-theme] [class*="projectRow"] [class$="_fol
 
     //#region cost entry
     /**
-     * The session's cost estimate, shared between the slot that can read the
-     * projection and the floating widget that draws it.
+     * The bottom info strip: the account balance and this session's estimated
+     * cost range.
      *
-     * The dock is the only place with `useProjection`, and it renders nothing
-     * visible here: it publishes, and the bubble subscribes. Keeping the reader
-     * and the painter apart is what lets the number live on the widget while the
-     * data still follows the open session.
+     * It renders into the composer dock — the session-scoped row under the
+     * composer — so switching projects re-renders it with that project's numbers.
+     * The floating widget that used to draw these is gone; the numbers live here.
      */
-    const costState = { text: null, short: null, detail: '', busy: false, listeners: new Set() };
-
-    /**
-     * Publish a new estimate to whatever is drawing it.
-     * @param next - `{ text, detail }`, or null to clear.
-     */
-    function publishCost(next) {
-      costState.text = next?.text ?? null;
-      costState.short = next?.short ?? null;
-      costState.detail = next?.detail ?? '';
-      for (const listener of [...costState.listeners]) listener(costState);
-    }
 
     /** Cached USD→CNY rate; the cost range is shown in yuan when one is known. */
     const RATE_STORAGE_KEY = 'june-nine:rate';
@@ -1818,26 +1377,17 @@ html[data-jn-theme] body[data-ds-dark-theme] [class*="projectRow"] [class$="_fol
       }
     }
 
-    /**
-     * Publish whether a turn is in flight, so the widget can breathe.
-     * @param busy - true while the session is running.
-     */
-    function publishBusy(busy) {
-      if (costState.busy === busy) return;
-      costState.busy = busy;
-      for (const listener of [...costState.listeners]) listener(costState);
-    }
-
     /** Money with enough decimals to stay honest below ten cents. */
     function money(value) {
       return '$' + value.toFixed(value < 0.1 ? 3 : 2);
     }
 
     /**
-     * Session-scoped reader. Renders nothing; publishes the estimate.
-     * @returns null.
+     * Session-scoped reader, rendered into the composer dock.
+     * @returns one compact span: balance, then the estimate range when known.
      */
-    function JuneNineCost({ useProjection, useSession, sessionId, useSessionStatus }) {
+    function JuneNineCost({ useProjection, useSession, ctx }) {
+      const dict = prefersChinese() ? COPY.zh : COPY.en;
       const usage = useProjection('tokenUsage');
       const model = (() => {
         try {
@@ -1847,34 +1397,7 @@ html[data-jn-theme] body[data-ds-dark-theme] [class*="projectRow"] [class$="_fol
         }
       })();
       const estimate = estimateCost(usage, model, Date.now());
-      /* A turn is in flight exactly while the newest message node has no outcome
-         yet — that is the same test the transcript uses to show 「正在运行」. The
-         composer phase turned out to be the input mode (`plain`), and the status
-         map reported `running` for sessions that were plainly idle, so neither
-         is trusted here. */
-      const chat = (() => {
-        try {
-          return useChat((state) => state);
-        } catch {
-          return undefined;
-        }
-      })();
-      /* One turn in flight is exactly what the session status reports, and it is
-         the same flag the sidebar row and the composer's stop button read. The
-         earlier attempt used the newest transcript node's missing `outcome`,
-         which never fired: `chat.nodes` is a collection keyed internally, not a
-         map over `chat.order`. */
-      const statusRunning = (() => {
-        try {
-          return useSessionStatus((map) => (sessionId === undefined ? undefined : map.get(sessionId)?.running)) === true;
-        } catch {
-          return false;
-        }
-      })();
-      const busy = statusRunning;
-      React.useEffect(() => {
-        publishBusy(busy);
-      }, [busy]);
+
       const [canvas, setCanvas] = React.useState(readCanvas);
       React.useEffect(() => {
         canvasListeners.add(setCanvas);
@@ -1892,43 +1415,70 @@ html[data-jn-theme] body[data-ds-dark-theme] [class*="projectRow"] [class$="_fol
         };
       }, []);
 
+      const [balance, setBalance] = React.useState({ text: null, state: 'loading' });
       React.useEffect(() => {
-        if (estimate === null) {
-          publishCost(null);
-          return;
-        }
-        /* Yuan when a rate is known, dollars otherwise: the published prices are
-           USD, so the converted figure always carries the rate it used. */
-        /* `auto` means yuan whenever a rate is known; the explicit choices pin it.
-           A pinned yuan with no rate still falls back to dollars rather than
-           inventing a conversion. */
-        const wantCny = canvas.costCurrency !== 'usd';
-        const converted = rate === null || !wantCny
+        let alive = true;
+        let timer;
+        const load = async () => {
+          let outcome;
+          try {
+            outcome = await readBalance(ctx);
+          } catch (error) {
+            outcome = { text: null, state: 'error: ' + String(error?.message ?? error) };
+          }
+          if (!alive) return;
+          setBalance(outcome);
+          /* Retry quickly while there is no number (the Host may still be coming
+             up, or the key may be missing) and slowly once one is on screen. */
+          window.clearTimeout(timer);
+          timer = window.setTimeout(load, outcome.state === 'ready' ? 300000 : 20000);
+        };
+        void load();
+        const onVisible = () => {
+          if (document.visibilityState === 'visible') void load();
+        };
+        document.addEventListener('visibilitychange', onVisible);
+        return () => {
+          alive = false;
+          window.clearTimeout(timer);
+          document.removeEventListener('visibilitychange', onVisible);
+        };
+      }, []);
+
+      const wantCny = canvas.costCurrency !== 'usd';
+      const converted = rate === null || !wantCny
+        ? null
+        : (usd) => '\u00a5' + (usd * rate.usdToCny).toFixed(2);
+      const show = (usd) => (converted === null ? money(usd) : converted(usd));
+      const low = estimate === null ? null : show(estimate.offPeak);
+      const high = estimate === null ? null : show(estimate.peak);
+      const detail = estimate === null
+        ? ''
+        : [
+          '未命中输入 ' + shortTokens(estimate.miss),
+          '缓存命中 ' + shortTokens(estimate.hit),
+          '输出 ' + shortTokens(estimate.output),
+          estimate.model,
+          '谷价 ' + low + ' / 峰价 ' + high,
+          '当前' + (estimate.peakNow ? '峰时' : '谷时'),
+          rate === null
+            ? '按官方价目估算（USD）'
+            : '按官方价目估算 · 汇率 ' + rate.usdToCny.toFixed(4) +
+              '（' + Math.round((Date.now() - rate.at) / 3600000) + ' 小时前）',
+        ].join(' · ');
+
+      const balanceText = balance.text !== null
+        ? balance.text
+        : balance.state === 'signed-out'
+          ? dict.signedOut
+          : '\u2014';
+
+      return h('span', { className: 'jn-dock', 'data-balance-state': balance.state },
+        h('span', { className: 'jn-dock-balance' }, dict.balance + ' ' + balanceText),
+        estimate === null
           ? null
-          : (usd) => '\u00a5' + (usd * rate.usdToCny).toFixed(2);
-        const show = (usd) => (converted === null ? money(usd) : converted(usd));
-        const low = show(estimate.offPeak);
-        const high = show(estimate.peak);
-        publishCost({
-          text: low + '\u2013' + high,
-          /* The bubble is as wide as the chibi, so the range drops the repeated
-             symbol: ≈¥8.08–16.16 instead of ≈¥8.08–¥16.16. */
-          short: '\u2248' + low + '\u2013' + high.replace(/^[\u00a5$]/, ''),
-          detail: [
-            '未命中输入 ' + shortTokens(estimate.miss),
-            '缓存命中 ' + shortTokens(estimate.hit),
-            '输出 ' + shortTokens(estimate.output),
-            estimate.model,
-            '谷价 ' + show(estimate.offPeak) + ' / 峰价 ' + show(estimate.peak),
-            '当前' + (estimate.peakNow ? '峰时' : '谷时'),
-            rate === null
-              ? '按官方价目估算（USD）'
-              : '按官方价目估算 · 汇率 ' + rate.usdToCny.toFixed(4) +
-                '（' + Math.round((Date.now() - rate.at) / 3600000) + ' 小时前）',
-          ].join(' · '),
-        });
-      }, [estimate === null ? null : [estimate.miss, estimate.hit, estimate.output, estimate.model].join(','), rate, canvas.costCurrency]);
-      return null;
+          : h('span', { className: 'jn-dock-cost', title: detail }, ' · ' + dict.costPrefix + ' ' + low + '\u2013' + high),
+      );
     }
     //#endregion
 
@@ -1954,13 +1504,13 @@ html[data-jn-theme] body[data-ds-dark-theme] [class*="projectRow"] [class$="_fol
       const form = document.createElement('div');
       form.className = 'jn-fish-form';
       const input = document.createElement('textarea');
-      input.className = 'jn-ask-input';
+      input.className = 'jn-fish-input';
       input.rows = 2;
       input.placeholder = dict.fishPlaceholder;
       input.setAttribute('aria-label', dict.fishTitle);
       const send = document.createElement('button');
       send.type = 'button';
-      send.className = 'jn-ask-send';
+      send.className = 'jn-fish-send';
       send.textContent = dict.askSend;
       form.append(input, send);
       panel.append(log, form);
@@ -2179,444 +1729,6 @@ html[data-jn-theme] body[data-ds-dark-theme] [class*="projectRow"] [class$="_fol
     }
 
     /**
-     * Build the one-shot question panel.
-     *
-     * No transcript is stored and no history is sent: each question is its own
-     * request, which is what keeps it out of the session's context. The panel
-     * shows the last exchange only, and forgets it when closed.
-     * @param onOpen - called when the panel becomes visible.
-     * @returns the panel element.
-     */
-    function createAskPanel(onOpen) {
-      const dict = prefersChinese() ? COPY.zh : COPY.en;
-      const panel = document.createElement('div');
-      panel.className = 'jn-ask';
-      panel.hidden = true;
-
-      const form = document.createElement('div');
-      form.className = 'jn-ask-form';
-      const input = document.createElement('textarea');
-      input.className = 'jn-ask-input';
-      input.rows = 2;
-      input.placeholder = dict.askPlaceholder;
-      input.setAttribute('aria-label', dict.askTitle);
-      const send = document.createElement('button');
-      send.type = 'button';
-      send.className = 'jn-ask-send';
-      send.textContent = dict.askSend;
-      form.append(input, send);
-
-      const question = document.createElement('div');
-      question.className = 'jn-ask-question';
-      question.hidden = true;
-      const answer = document.createElement('div');
-      answer.className = 'jn-ask-answer';
-      answer.textContent = dict.askHint;
-
-      const submit = async () => {
-        const text = input.value.trim();
-        if (text === '') return;
-        question.textContent = text;
-        question.hidden = false;
-        answer.dataset.state = 'pending';
-        answer.textContent = '\u2026';
-        send.disabled = true;
-        try {
-          const response = await fetch('/june-nine/ask', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ question: text }),
-          });
-          /* A missing route (older Host) answers 404 with no JSON body, so the
-             status is checked before parsing — otherwise it reads as a network
-             failure and hides the real cause. */
-          if (!response.ok) {
-            answer.dataset.state = 'failed';
-            answer.textContent = dict.askFailed + ' (http-' + String(response.status) + ')';
-            return;
-          }
-          const body = await response.json();
-          if (body?.ok === true) {
-            answer.dataset.state = 'ready';
-            answer.textContent = body.text;
-            input.value = '';
-          } else {
-            answer.dataset.state = 'failed';
-            answer.textContent = dict.askFailed + ' (' + String(body?.error ?? response.status) + ')';
-          }
-        } catch {
-          answer.dataset.state = 'failed';
-          answer.textContent = dict.askFailed + ' (unreachable)';
-        } finally {
-          send.disabled = false;
-        }
-      };
-
-      send.addEventListener('click', submit);
-      input.addEventListener('keydown', (event) => {
-        if (event.key === 'Enter' && !event.shiftKey) {
-          event.preventDefault();
-          submit();
-        }
-      });
-
-      panel.append(form, question, answer);
-      const show = () => {
-        panel.hidden = false;
-        onOpen();
-        input.focus();
-      };
-      return { panel, show, hide: () => { panel.hidden = true; } };
-    }
-
-    /**
-     * Build the key menu that hangs under the bubble.
-     *
-     * Rendered imperatively with the rest of the widget. Every switch goes
-     * through the app's credential store; this menu only remembers the labels.
-     * @param ctx - this plugin's client context.
-     * @param onApplied - called after a successful switch.
-     * @returns the menu element and a disposer.
-     */
-    function createKeyMenu(ctx, onApplied) {
-      const dict = prefersChinese() ? COPY.zh : COPY.en;
-      const menu = document.createElement('div');
-      menu.className = 'jn-keys';
-      menu.hidden = true;
-
-      /** Rebuild the list from storage. */
-      const render = () => {
-        const ring = readKeyring();
-        const current = readCurrentKeyLabel();
-        menu.textContent = '';
-        const title = document.createElement('div');
-        title.className = 'jn-keys-title';
-        title.textContent = dict.apiKeys;
-        menu.append(title);
-
-        for (const entry of ring) {
-          const row = document.createElement('button');
-          row.type = 'button';
-          row.className = 'jn-keys-row';
-          row.dataset.on = entry.label === current ? '' : undefined;
-          row.textContent = entry.label;
-          row.addEventListener('click', async () => {
-            const ok = await applyApiKey(ctx, entry.key);
-            row.dataset.state = ok ? 'ok' : 'fail';
-            if (ok) {
-              writeKeyring(readKeyring(), entry.label);
-              onApplied(entry.label);
-              render();
-            }
-          });
-          menu.append(row);
-        }
-
-        const form = document.createElement('div');
-        form.className = 'jn-keys-form';
-        const labelInput = document.createElement('input');
-        labelInput.className = 'jn-keys-input';
-        labelInput.placeholder = dict.keyLabel;
-        labelInput.setAttribute('aria-label', dict.keyLabel);
-        const keyInput = document.createElement('input');
-        keyInput.className = 'jn-keys-input jn-keys-secret';
-        keyInput.placeholder = 'sk-…';
-        keyInput.setAttribute('aria-label', 'key');
-        const save = document.createElement('button');
-        save.type = 'button';
-        save.className = 'jn-keys-save';
-        save.textContent = dict.keySave;
-        save.addEventListener('click', () => {
-          const label = labelInput.value.trim();
-          const key = keyInput.value.trim();
-          if (label === '' || key === '') return;
-          const ring2 = readKeyring().filter((item) => item.label !== label);
-          ring2.push({ label, key });
-          writeKeyring(ring2, readCurrentKeyLabel() ?? undefined);
-          labelInput.value = '';
-          keyInput.value = '';
-          render();
-        });
-        form.append(labelInput, keyInput, save);
-        menu.append(form);
-      };
-
-      return { menu, render };
-    }
-
-    /**
-     * Install the floating mascot and its balance bubble.
-     *
-     * Built imperatively rather than through a slot: it floats over the frame and
-     * owns no layout, and a decoration must not be able to break a slot consumer.
-     * The balance is polled; a failed read leaves the last good text in place and
-     * a first failure shows a dash.
-     * @param ctx - this plugin's client context.
-     */
-    function installMascot(ctx) {
-      return ctx.effect(() => {
-        const dict = prefersChinese() ? COPY.zh : COPY.en;
-        const wrap = document.createElement('div');
-        wrap.className = 'jn-float';
-        wrap.setAttribute('aria-hidden', 'true');
-
-        const bubble = document.createElement('div');
-        bubble.className = 'jn-bubble';
-
-        /* Two aligned rows, label left and value right: the previous version
-           stacked loose strings and read as a paragraph rather than a readout. */
-        const balanceRow = document.createElement('div');
-        balanceRow.className = 'jn-bubble-row';
-        const balanceLine = document.createElement('span');
-        balanceLine.className = 'jn-bubble-value jn-bubble-balance';
-        balanceLine.textContent = '\u2014';
-        balanceLine.setAttribute('title', dict.balance);
-        balanceRow.append(balanceLine);
-
-        const costRow = document.createElement('div');
-        costRow.className = 'jn-bubble-row';
-        costRow.hidden = true;
-        const costLine = document.createElement('span');
-        costLine.className = 'jn-bubble-value jn-bubble-cost';
-        costRow.append(costLine);
-
-        bubble.append(balanceRow, costRow);
-
-        /** Draw whatever the cost reader last published. */
-        const renderCost = (state) => {
-          costLine.textContent = state.short ?? state.text ?? '';
-          costLine.setAttribute('title', state.text ?? '');
-          costRow.hidden = state.text === null;
-          /* The glow lives on the illustration, never on the bubble: this
-             attribute only feeds that rule. */
-          wrap.toggleAttribute('data-busy', state.busy === true);
-          bubble.title = state.detail;
-        };
-        costState.listeners.add(renderCost);
-        renderCost(costState);
-
-        const art = document.createElement('img');
-        art.className = 'jn-float-art';
-        art.src = MASCOT_URI;
-        art.alt = '';
-        art.draggable = false;
-
-        let keyMenu;
-        const ask = createAskPanel(() => {
-          keyMenu.menu.hidden = true;
-        });
-        keyMenu = createKeyMenu(ctx, (label) => {
-          balanceLine.textContent = dict.switchedTo + ' ' + label;
-          /* Forced: the point of switching is to see that account's balance, not
-             the previous one for another two minutes. */
-          refresh(true);
-        });
-        keyMenu.render();
-
-        const keyButton = document.createElement('button');
-        keyButton.type = 'button';
-        keyButton.className = 'jn-keys-toggle';
-        keyButton.title = dict.apiKeys;
-        keyButton.setAttribute('aria-label', dict.apiKeys);
-        keyButton.textContent = '\u26bf';
-        keyButton.addEventListener('click', () => {
-          keyMenu.menu.hidden = !keyMenu.menu.hidden;
-          if (!keyMenu.menu.hidden) keyMenu.render();
-        });
-        const askButton = document.createElement('button');
-        askButton.type = 'button';
-        askButton.className = 'jn-keys-toggle';
-        askButton.title = dict.askTitle;
-        askButton.setAttribute('aria-label', dict.askTitle);
-        askButton.textContent = '?';
-        askButton.addEventListener('click', () => {
-          keyMenu.menu.hidden = true;
-          if (ask.panel.hidden) ask.show();
-          else ask.hide();
-        });
-
-        balanceRow.append(askButton, keyButton);
-
-        wrap.append(bubble, keyMenu.menu, ask.panel, art);
-        document.body.appendChild(wrap);
-
-        let disposed = false;
-        let timer;
-        let resizeObserver;
-        let drag;
-
-        /** Width/height of the widget, with sane fallbacks before layout. */
-        const size = () => ({
-          width: wrap.offsetWidth || 112,
-          height: wrap.offsetHeight || 158,
-        });
-
-        /**
-         * Keep a position inside the viewport.
-         * @param position - candidate `{ x, y }`.
-         * @returns the clamped position.
-         */
-        const clamp = (position) => {
-          const { width, height } = size();
-          const margin = 8;
-          return {
-            x: Math.min(Math.max(margin, position.x), Math.max(margin, window.innerWidth - width - margin)),
-            y: Math.min(Math.max(margin, position.y), Math.max(margin, window.innerHeight - height - margin)),
-          };
-        };
-
-        /**
-         * Move the widget to a position.
-         * @param position - `{ x, y }` in viewport pixels.
-         * @returns the position actually used.
-         */
-        const place = (position) => {
-          const used = clamp(position);
-          wrap.style.left = used.x + 'px';
-          wrap.style.top = used.y + 'px';
-          return used;
-        };
-
-        /** The spot it settles in on first run: the chat canvas, above the composer. */
-        const defaultPosition = () => {
-          const column = document.querySelector('#root [class*="centerCol"]');
-          const left = column === null ? 296 : column.getBoundingClientRect().left;
-          return { x: left + 16, y: window.innerHeight - 150 - size().height };
-        };
-
-        const stored = readMascotPosition();
-        let position = place(stored ?? defaultPosition());
-
-        /* The sidebar can be resized or collapsed; without a stored position the
-           widget keeps riding the canvas edge. */
-        const sync = () => {
-          const column = document.querySelector('#root [class*="centerCol"]');
-          if (column !== null && resizeObserver === undefined && typeof ResizeObserver === 'function') {
-            resizeObserver = new ResizeObserver(() => {
-              if (readMascotPosition() === null) position = place(defaultPosition());
-            });
-            resizeObserver.observe(column);
-          }
-          position = place(position);
-        };
-        sync();
-        const onResize = () => sync();
-        window.addEventListener('resize', onResize);
-
-        /** Start dragging from wherever the pointer grabbed the chibi. */
-        const onPointerDown = (event) => {
-          if (event.button !== 0) return;
-          const rect = wrap.getBoundingClientRect();
-          drag = { dx: event.clientX - rect.left, dy: event.clientY - rect.top };
-          try {
-            art.setPointerCapture(event.pointerId);
-          } catch {
-            /* Capture is a nicety; dragging must survive without it. */
-          }
-          art.classList.add('jn-dragging');
-          event.preventDefault();
-        };
-
-        const onPointerMove = (event) => {
-          if (drag === undefined) return;
-          position = place({ x: event.clientX - drag.dx, y: event.clientY - drag.dy });
-        };
-
-        /** Drop the widget where the pointer left it and remember that spot. */
-        const onPointerUp = (event) => {
-          if (drag === undefined) return;
-          drag = undefined;
-          art.classList.remove('jn-dragging');
-          try {
-            art.releasePointerCapture(event.pointerId);
-          } catch {
-            /* Already released, or never captured. */
-          }
-          writeMascotPosition({ x: Math.round(position.x), y: Math.round(position.y) });
-          position = place(position);
-        };
-
-        /** Double-click forgets the spot and goes back to the canvas corner. */
-        const onDoubleClick = () => {
-          try {
-            window.localStorage.removeItem(MASCOT_STORAGE_KEY);
-          } catch {
-            /* Ignore. */
-          }
-          position = place(defaultPosition());
-        };
-
-        /**
-         * Refresh the bubble once. A failed or signed-out read leaves a dash and,
-         * once a balance has been seen, keeps the last good number rather than
-         * flashing a placeholder every poll.
-         */
-        const refresh = async (force = false) => {
-          let outcome = { text: null, state: 'error' };
-          try {
-            outcome = await readBalance(ctx, force);
-          } catch (error) {
-            outcome = { text: null, state: 'error: ' + String(error?.message ?? error) };
-          }
-          if (disposed) return;
-          /* The state rides on the element so a support question ("why a dash?")
-             can be answered from devtools instead of a guess. */
-          bubble.dataset.state = outcome.state;
-          if (outcome.text !== null) {
-            balanceLine.textContent = outcome.text;
-            bubble.dataset.seen = 'true';
-          } else if (outcome.state === 'signed-out') {
-            /* Not an error and not a zero: say so, so a dash is never mistaken
-               for an empty wallet. */
-            balanceLine.textContent = dict.signedOut;
-          } else if (bubble.dataset.seen !== 'true') {
-            balanceLine.textContent = '\u2014';
-          }
-          schedule();
-        };
-
-        art.addEventListener('pointerdown', onPointerDown);
-        art.addEventListener('pointermove', onPointerMove);
-        art.addEventListener('pointerup', onPointerUp);
-        art.addEventListener('pointercancel', onPointerUp);
-        art.addEventListener('dblclick', onDoubleClick);
-
-        refresh();
-        /* Retry quickly while there is no number (the Host may still be coming
-           up, or the key may be missing) and slowly once one is on screen: a
-           live balance is not worth a request every minute. */
-        const schedule = () => {
-          window.clearTimeout(timer);
-          timer = window.setTimeout(
-            () => void refresh(),
-            bubble.dataset.state === 'ready' ? 300000 : 20000,
-          );
-        };
-        /* Re-read when the window comes back: this is a live platform call, so it
-           is refreshed on attention rather than on a tight timer. */
-        const onVisible = () => {
-          if (document.visibilityState === 'visible') refresh();
-        };
-        document.addEventListener('visibilitychange', onVisible);
-
-        return () => {
-          disposed = true;
-          window.clearTimeout(timer);
-          window.removeEventListener('resize', onResize);
-          document.removeEventListener('visibilitychange', onVisible);
-          resizeObserver?.disconnect();
-          art.removeEventListener('pointerdown', onPointerDown);
-          art.removeEventListener('pointermove', onPointerMove);
-          art.removeEventListener('pointerup', onPointerUp);
-          art.removeEventListener('pointercancel', onPointerUp);
-          art.removeEventListener('dblclick', onDoubleClick);
-          costState.listeners.delete(renderCost);
-          wrap.remove();
-        };
-      }, 'june-nine: floating mascot');
-    }
-
-    /**
      * Client plugin body: paint, then claim the one slot that owns a face.
      * @param ctx - this plugin's client context.
      */
@@ -2630,7 +1742,6 @@ html[data-jn-theme] body[data-ds-dark-theme] [class*="projectRow"] [class$="_fol
 
       installStyles(ctx);
       ctx.effect(installFavicon, 'june-nine: favicon');
-      installMascot(ctx);
       installFish(ctx);
 
       /* Publish the stored canvas choices before anything renders, and take the
@@ -2668,7 +1779,7 @@ html[data-jn-theme] body[data-ds-dark-theme] [class*="projectRow"] [class$="_fol
         try {
           return ctx.slots.register(
             { name: 'conversation.composer.dock', id: 'june-nine-cost', order: 40 },
-            JuneNineCost,
+            (props) => h(JuneNineCost, { ...props, ctx }),
           );
         } catch (error) {
           console.warn('june-nine: cost entry was refused:', error);
