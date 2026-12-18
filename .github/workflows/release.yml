@@ -1,0 +1,24 @@
+name: release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # No build step: client.js / boot.css / boot.js are committed, so the
+      # tarball only needs to include the files the manifest lists.
+      - run: npm pack
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: '*.tgz'

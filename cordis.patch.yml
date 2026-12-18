@@ -1,0 +1,5 @@
+# The June Nine sakura theme: a Host row (empty — the Client half does the work)
+# plus the Client module declared by package.json's `dsh.client`.
+- insert:
+    - id: june-nine-theme
+      name: '@local/june-nine-theme'

@@ -1,0 +1,127 @@
+/*
+ * June Nine boot screen — what the page shows while plugins load.
+ *
+ * Shaped like a Photoshop splash rather than a wallpaper: a small centred panel
+ * carrying the key visual, with the loading row tucked into its lower edge. The
+ * page behind it only gets the themed canvas.
+ *
+ * The shell builds this DOM itself, before any plugin JavaScript runs, so it
+ * cannot be a React decoration: it is reached by injecting a style row into
+ * the served index. That is also why the artwork travels inline — a separate
+ * URL would arrive after first paint, and the whole point of this surface is
+ * the first paint.
+ *
+ * The shell's own rules read `--dsh-boot-*` as fallbacks behind the theme
+ * tokens (`var(--dsw-alias-label-primary, var(--dsh-boot-label-primary))`),
+ * and at boot the tokens are not published yet, so setting those variables here
+ * is what colours the panel. They are set on the panel, not on the page, and
+ * deliberately not by colour scheme: the artwork is pastel in both, so the row
+ * drawn on top of it has to stay dark in both.
+ *
+ * Hosts used (the shell's class names are content-hashed, so only the two data
+ * attributes and the card's shape are relied on):
+ *   [data-dsh-boot]          the full-viewport root
+ *   [data-dsh-boot-spinner]  the spinner, kept as the shell drew it
+ *   root > div               the card holding wordmark + spinner + hint
+ */
+
+/* ── the page behind the splash ───────────────────────────────────────────
+   The picture covers all of it while loading; this only shows through in the
+   failure state, where the shell keeps its card instead of the app. */
+html body [data-dsh-boot] {
+  --dsh-boot-bg: #FFF7FA;
+  background-color: #FFF7FA;
+  background-image: none;
+}
+
+html body[data-ds-dark-theme] [data-dsh-boot] {
+  --dsh-boot-bg: #1C1418;
+  background-color: #1C1418;
+  background-image: none;
+}
+
+/* ── the splash panel ───────────────────────────────────────────────────── */
+html body [data-dsh-boot] > div {
+  /* The panel is a light pastel card in both colour schemes, so it needs the
+     light palette regardless of the page. The shell reads the alias tokens
+     first and only falls back to --dsh-boot-*, and the design platform defines
+     the aliases on body unconditionally, so overriding the aliases is what
+     actually lands; the --dsh-boot-* set is kept for the fallback path. */
+  --dsw-alias-brand-primary: #E96A93;
+  --dsw-alias-label-primary: #33325E;
+  --dsw-alias-label-secondary: #5E5D8A;
+  --dsw-alias-label-tertiary: #4B4A72;
+  --dsw-alias-border-l2: #3A3A6A42;
+
+  --dsh-boot-brand: #E96A93;
+  --dsh-boot-border: #3A3A6A42;
+  --dsh-boot-label-primary: #33325E;
+  --dsh-boot-label-secondary: #5E5D8A;
+  --dsh-boot-label-tertiary: #4B4A72;
+
+  box-sizing: border-box;
+  /* The picture is the whole screen. Not a panel on a background, not a floating
+     window: no width cap, no aspect box, no corners, no shadow, nothing drawn
+     on top of it. `cover` fills whatever shape the window is. */
+  width: 100%;
+  height: 100%;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-bottom: 16px;
+  border-radius: 0;
+  box-shadow: none;
+  background-color: #FBFBFF;
+  background-image: url("__BOOT_HERO_URI__");
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+}
+
+/* The shell still builds its loading row — wordmark, spinner, hint — and the app
+   still needs it in the failure state, where that row is replaced by an error
+   block. So it is hidden rather than removed, and only while the spinner proves
+   this is the normal loading state. */
+html body [data-dsh-boot] > div:has([data-dsh-boot-spinner]) > * {
+  display: none;
+}
+
+/* Failure state: the shell keeps its splash up and swaps the loading row for an
+   error list. An unreadable error is worse than no splash, so that one case
+   trades the picture for a plain card — the only thing this sheet ever draws on
+   top of anything. */
+html body [data-dsh-boot] > div:not(:has([data-dsh-boot-spinner])) {
+  width: min(86vw, 560px);
+  height: auto;
+  justify-content: center;
+  padding: 22px 26px;
+  background-image: none;
+  background-color: #FFFDFDF2;
+  box-shadow:
+    0 22px 56px -20px #3A3A6A5C,
+    0 6px 18px -10px #3A3A6A3D;
+}
+
+html body [data-dsh-boot] > div:not(:has([data-dsh-boot-spinner])) > * {
+  display: block;
+}
+
+/* ── the dwell overlay ────────────────────────────────────────────────────
+   The shell tears its splash down the moment the app mounts, which on a local
+   machine can be a couple of frames. `src/boot.js` keeps a copy up for a moment
+   afterwards; this only has to cover the viewport and be able to fade. */
+html body [data-jn-splash] {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  transition: opacity 320ms ease;
+}
+
+html body [data-jn-splash][data-jn-leaving] {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html body [data-jn-splash] {
+    transition: none;
+  }
+}
