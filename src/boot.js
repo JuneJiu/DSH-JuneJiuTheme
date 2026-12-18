@@ -1,5 +1,5 @@
 /*
- * June Nine splash dwell — keeps the boot screen up for a moment longer.
+ * JuneJiu splash dwell — keeps the boot screen up for a moment longer.
  *
  * The shell builds the splash, loads every plugin, and then swaps the splash
  * for the app in one commit. On a local machine that whole sequence can finish

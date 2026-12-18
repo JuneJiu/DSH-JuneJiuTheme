@@ -1,5 +1,5 @@
 /**
- * Host half of the June Nine theme bundle.
+ * Host half of the JuneJiu theme bundle.
  *
  * The palette, the artwork and the folder icons are all browser-side concerns,
  * but one surface is not: the boot screen the shell draws while plugins load.

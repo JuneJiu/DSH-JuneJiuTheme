@@ -1,5 +1,5 @@
 /**
- * June Nine (六月玖) — a sakura theme for the Harness Web client.
+ * JuneJiu (六月玖) — a sakura theme for the Harness Web client.
  *
  * The character: white hair, cat ears, amber eyes, a pink-and-white floral
  * kimono with a ruffled apron. The palette below is lifted from that artwork:

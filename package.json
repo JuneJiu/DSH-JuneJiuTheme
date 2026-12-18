@@ -2,7 +2,7 @@
   "name": "@local/june-nine-theme",
   "version": "1.2.0",
   "private": true,
-  "description": "Sakura theme for the Harness Web client, themed on the character June Nine (六月玖): palette, artwork, folder icons and boot screen.",
+  "description": "Light peach pink theme for the Harness Web client, featuring JuneJiu (六月玖): palette, wallpaper, glass sidebar, folder icons, boot screen, balance and cost estimate, and the Big Blue Fish chat.",
   "type": "module",
   "icon": "./icon.svg",
   "exports": {
